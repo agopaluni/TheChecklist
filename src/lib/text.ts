@@ -97,4 +97,9 @@ export function formatDate(date: string | null): string | null {
   });
 }
 
+// "3" -> 3. Quantities like "2 bags" aren't counts, so they can't be split.
+export function countOf(quantity: string | null): number | null {
+  return quantity && /^\s*\d{1,4}\s*$/.test(quantity) ? Number(quantity) : null;
+}
+
 export const initial = (name: string) => name.trim().charAt(0).toUpperCase();

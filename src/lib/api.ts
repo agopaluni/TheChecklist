@@ -13,6 +13,7 @@ const MESSAGES: Record<string, string> = {
   cannot_release_creator: "The event creator's spot can't be released.",
   cannot_remove_self: "You can't remove yourself from your own event.",
   item_taken: "Someone else just took that one.",
+  not_enough_left: "Someone just took some of those. Check how many are left.",
   not_yours: "Only the person bringing it can check it off.",
   not_found: "That's gone. It may have just been removed.",
   bad_day: "That day isn't part of the event any more.",
@@ -131,6 +132,8 @@ export const api = {
   assignItem: (itemId: string, assignTo: string | null) =>
     call<void>("assign_item", { p_item: itemId, p_assign_to: assignTo }),
   takeItem: (itemId: string) => call<void>("take_item", { p_item: itemId }),
+  takeItemPart: (itemId: string, count: number) =>
+    call<void>("take_item_part", { p_item: itemId, p_count: count }),
   setItemChecked: (itemId: string, checked: boolean) =>
     call<void>("set_item_checked", { p_item: itemId, p_checked: checked }),
   deleteItem: (itemId: string) => call<void>("delete_item", { p_item: itemId }),

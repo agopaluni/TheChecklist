@@ -266,6 +266,68 @@ test("moving address: the event creator keeps their creator spot", async () => {
   assert.equal((await rpc("get_event", { p_slug: slug, p_token: newToken })).me, creatorSpot);
 });
 
+test("taking part of an Outstanding item splits it", async () => {
+  const creator = token();
+  const { slug, event, me } = await newEvent(creator);
+  const g = token();
+  const gail = await rpc("join_as_new", { p_event: event.id, p_name: "Gail", p_token: g });
+  await rpc("add_items", { p_event: event.id, p_items: [{ name: "Ice", quantity: "5" }], p_token: creator });
+  const ice = (await rpc("get_event", { p_slug: slug })).items[0];
+
+  await rpc("take_item_part", { p_item: ice.id, p_count: 2, p_token: g });
+  await rpc("take_item_part", { p_item: ice.id, p_count: 1, p_token: g }); // adds to Gail's 2
+  await rejects(rpc("take_item_part", { p_item: ice.id, p_count: 3, p_token: creator }), "not_enough_left");
+  let items = (await rpc("get_event", { p_slug: slug })).items;
+  const qty = (who) => items.filter((i) => i.assigned_to === who).map((i) => i.quantity);
+  assert.deepEqual(qty(null), ["2"]);
+  assert.deepEqual(qty(gail), ["3"]);
+
+  // Taking what's left takes the item itself.
+  await rpc("take_item_part", { p_item: ice.id, p_count: 2, p_token: creator });
+  items = (await rpc("get_event", { p_slug: slug })).items;
+  assert.deepEqual(qty(null), []);
+  assert.deepEqual(qty(me), ["2"]);
+
+  // Sending a share back merges it into what's left in Outstanding.
+  const mine = items.find((i) => i.assigned_to === me);
+  const gails = items.find((i) => i.assigned_to === gail);
+  await rpc("assign_item", { p_item: mine.id, p_assign_to: null, p_token: creator });
+  await rpc("assign_item", { p_item: gails.id, p_assign_to: null, p_token: g });
+  items = (await rpc("get_event", { p_slug: slug })).items;
+  assert.deepEqual(items.map((i) => [i.assigned_to, i.quantity]), [[null, "5"]]);
+});
+
+test("taking part: simultaneous takes can't over-claim", async () => {
+  const creator = token();
+  const { slug, event } = await newEvent(creator);
+  await rpc("add_items", { p_event: event.id, p_items: [{ name: "Chairs", quantity: "4" }], p_token: creator });
+  const chairs = (await rpc("get_event", { p_slug: slug })).items[0];
+  const guests = await Promise.all(
+    Array.from({ length: 6 }, async (_, i) => {
+      const t = token();
+      await rpc("join_as_new", { p_event: event.id, p_name: `Guest ${i}`, p_token: t });
+      return t;
+    }),
+  );
+  const results = await Promise.allSettled(
+    guests.map((t) => rpc("take_item_part", { p_item: chairs.id, p_count: 1, p_token: t })),
+  );
+  assert.equal(results.filter((r) => r.status === "fulfilled").length, 4);
+  const items = (await rpc("get_event", { p_slug: slug })).items;
+  const taken = items.filter((i) => i.assigned_to).reduce((n, i) => n + Number(i.quantity), 0);
+  assert.equal(taken, 4);
+});
+
+test("taking part: quantities that aren't numbers are taken whole", async () => {
+  const creator = token();
+  const { slug, event, me } = await newEvent(creator);
+  await rpc("add_items", { p_event: event.id, p_items: [{ name: "Chips", quantity: "2 bags" }], p_token: creator });
+  const chips = (await rpc("get_event", { p_slug: slug })).items[0];
+  await rpc("take_item_part", { p_item: chips.id, p_count: 1, p_token: creator });
+  const items = (await rpc("get_event", { p_slug: slug })).items;
+  assert.deepEqual(items.map((i) => [i.assigned_to, i.quantity]), [[me, "2 bags"]]);
+});
+
 test("removing a person sends their items to Outstanding", async () => {
   const creator = token();
   const { event } = await newEvent(creator);
