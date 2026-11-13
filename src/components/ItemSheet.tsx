@@ -14,8 +14,10 @@ export function ItemSheet({
   isCreator,
   run,
   onClose,
+  onTake,
 }: {
   item: Item | null;
+  onTake: (item: Item) => void;
   data: EventData;
   isCreator: boolean;
   run: Run;
@@ -27,7 +29,7 @@ export function ItemSheet({
   return (
     <Sheet open={item !== null} onClose={onClose} title={shown?.name ?? ""}>
       {shown && (
-        <ItemDetails key={shown.id} item={shown} data={data} isCreator={isCreator} run={run} onClose={onClose} />
+        <ItemDetails key={shown.id} item={shown} data={data} isCreator={isCreator} run={run} onClose={onClose} onTake={onTake} />
       )}
     </Sheet>
   );
@@ -39,8 +41,10 @@ function ItemDetails({
   isCreator,
   run,
   onClose,
+  onTake,
 }: {
   item: Item;
+  onTake: (item: Item) => void;
   data: EventData;
   isCreator: boolean;
   run: Run;
@@ -119,7 +123,7 @@ function ItemDetails({
           </Button>
         )}
         {!owner && (
-          <Button onClick={() => run(() => api.takeItem(item.id)).then((ok) => ok && onClose())} disabled={pending} className="min-h-11 text-[15px]">
+          <Button onClick={() => onTake(item)} disabled={pending} className="min-h-11 text-[15px]">
             I&rsquo;ll bring this
           </Button>
         )}

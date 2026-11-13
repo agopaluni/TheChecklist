@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { api } from "@/lib/api";
 import type { AuthState } from "@/lib/auth";
-import { eventDays, formatDay, formatWhen } from "@/lib/text";
+import { countOf, eventDays, formatDay, formatWhen } from "@/lib/text";
 import type { EventData, Item, Participant } from "@/lib/types";
 import { AddItemsSheet } from "./AddItemsSheet";
 import { AddPersonSheet } from "./AddPersonSheet";
@@ -15,6 +15,7 @@ import type { Run } from "./EventScreen";
 import { BackIcon, CheckIcon, MoreIcon, PlusIcon, ShareIcon } from "./icons";
 import { ItemSheet } from "./ItemSheet";
 import { PersonSheet } from "./PersonSheet";
+import { TakeSheet } from "./TakeSheet";
 import { Avatar, Button, ProgressBar, useToast } from "./ui";
 import { Wordmark } from "./Wordmark";
 
@@ -43,6 +44,7 @@ export function EventView({
   const [addingPerson, setAddingPerson] = useState(false);
   const [itemId, setItemId] = useState<string | null>(null);
   const [personId, setPersonId] = useState<string | null>(null);
+  const [takeId, setTakeId] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const addInput = useRef<HTMLInputElement>(null);
 
@@ -84,14 +86,21 @@ export function EventView({
     toast("Link copied");
   }
 
-  const take = (item: Item) =>
-    run(
+  // Several of something ("Ice ×3"): ask how many. Otherwise take it straight away.
+  const take = (item: Item) => {
+    setItemId(null);
+    if ((countOf(item.quantity) ?? 1) > 1) {
+      setTakeId(item.id);
+      return;
+    }
+    return run(
       () => api.takeItem(item.id),
       (d) => ({
         ...d,
         items: d.items.map((i) => (i.id === item.id ? { ...i, assigned_to: me } : i)),
       }),
     );
+  };
   const toggle = (item: Item) =>
     run(
       () => api.setItemChecked(item.id, !item.is_checked),
@@ -104,6 +113,7 @@ export function EventView({
   const when = [formatWhen(event.date, event.end_date), event.location].filter(Boolean).join(" · ");
   const openItem = allItems.find((i) => i.id === itemId) ?? null;
   const openPerson = participants.find((p) => p.id === personId) ?? null;
+  const takeItem = allItems.find((i) => i.id === takeId && !i.assigned_to) ?? null;
 
   const dayTabs = days.length > 0 && (
     <div
@@ -384,8 +394,10 @@ export function EventView({
         run={run}
       />
       <AddPersonSheet open={addingPerson} onClose={() => setAddingPerson(false)} data={data} run={run} />
+      <TakeSheet item={takeItem} run={run} onClose={() => setTakeId(null)} />
       <ItemSheet
         item={openItem}
+        onTake={take}
         data={data}
         isCreator={isCreator}
         run={run}
